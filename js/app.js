@@ -9,14 +9,21 @@ const OLD_KEYS = []; // 예전 저장 이름이 있으면 여기서 옮겨 옴
 /* 모든 마을을 한 줄로 펼친 목록 (지도 순서). 섬나라마다 마지막에 보스가 있어요 */
 const ISL = [];
 WORLDS.forEach((world, wi) => {
-  world.islands.forEach((isl, ii) => {
-    ISL.push({ ...isl, world, wi, ii, idx: ISL.length, code: `${wi + 1}-${ii + 1}` });
+  let ii = 0;
+  world.islands.forEach((isl) => {
+    ISL.push({ ...isl, who: isl.who || HELPERS[isl.en] || '🐱 꼬미', world, wi, ii, idx: ISL.length, code: `${wi + 1}-${ii + 1}` });
+    ii++;
+  });
+  const sky = (typeof SKIES !== 'undefined' && SKIES[wi]) || null;
+  if (sky) sky.islands.forEach((isl) => {
+    ISL.push({ ...isl, sky: true, who: isl.who || '🧚 구름 요정', world, wi, ii, idx: ISL.length, code: `${wi + 1}-${ii + 1}` });
+    ii++;
   });
   const b = world.boss || { e: '👾', name: '몬스터', en: 'Monster' };
   ISL.push({
-    boss: true, bossInfo: b, name: b.name, en: `Boss · ${b.en}`, icon: b.e,
-    words: world.islands.flatMap((x) => x.words),
-    world, wi, ii: world.islands.length, idx: ISL.length, code: `${wi + 1}-B`,
+    boss: true, sky: !!sky, bossInfo: b, name: b.name, en: `Boss · ${b.en}`, icon: b.e,
+    words: ISL.filter((x) => x.wi === wi).flatMap((x) => x.words),
+    world, wi, ii, idx: ISL.length, code: `${wi + 1}-B`,
   });
 });
 const lastOfWorld = (wi) => ISL.filter((x) => x.wi === wi).slice(-1)[0];
@@ -336,7 +343,7 @@ function renderHome() {
     <button class="parent-btn" id="parent" aria-label="부모 메뉴">👨‍👩‍👧 부모${backupDue() ? '<b class="badge-n">!</b>' : ''}</button>
     ${named && isIOS() && !isStandalone() && location.protocol.startsWith('http') ? `<div class="home-tip">📲 <b>부모님께:</b> Safari <b>공유(⬆️) → 홈 화면에 추가</b>로 설치해 주세요. 설치하지 않으면 7일 동안 안 열었을 때 기록이 지워질 수 있어요.</div>` : ''}
     <div class="home-art"><span class="cat bounce">${catHTML()}</span><span class="isle-deco">🏝️</span></div>
-    <h1>${named ? `<span class="kid">${KID}</span>의<br>` : ''}영어 섬 탐험</h1>
+    <h1>${named ? `<span class="kid">${store.data.princess ? `👑 ${KID} 공주` : KID}</span>의<br>` : ''}영어 섬 탐험</h1>
     ${named ? `<p class="sub">고양이 친구 <b>${PET}</b>랑 ${WORLDS.length}개 섬나라, ${ISL.filter((x) => !x.boss).length}개 마을을 모험해요!</p>
       <button class="btn big primary" id="start">▶ 시작하기</button>
       <div class="stat-row"><span class="pill">⭐ ${totalStars()} / ${ISL.length * 3}</span><span class="pill">🪙 ${store.data.coins}</span>${A.streak ? `<span class="pill">🔥 ${A.streak}일 연속</span>` : ''}</div>`
@@ -360,26 +367,42 @@ function renderHome() {
     unlockAudio(); sfx.tap();
     if (timeUp()) return showTimeUp();
     speakKo(`${kidYa()}, 안녕! 나는 ${PET}야. 같이 모험을 떠나자!`);
-    checkAttendance(() => renderMap({ intro: true }));
+    const go = () => checkAttendance(() => renderMap({ intro: true }));
+    if (!seen('prologue')) playStory('prologue', go); else go();
   };
 }
 
 /* ================= 바다 지도 ================= */
-/* 지도 좌표: 가로 1000, 세로는 섬나라 수에 따라 늘어남 */
+/* 섬나라(땅) + 옆에 떠 있는 하늘섬(구름). 땅 마을 → 무지개 다리 → 하늘섬 마을 → 하늘 성의 보스 → 배 타고 다음 섬나라 */
 const MAP = (() => {
-  const W = 1100, TOP = 470, GAP = 700;
-  const isles = WORLDS.map((w, wi) => ({ cx: wi % 2 ? 700 : 400, cy: TOP + wi * GAP, rx: 340, ry: 290, seed: 13 + wi * 29 }));
-  const H = TOP + (WORLDS.length - 1) * GAP + 470;
-  // 섬 안에서 6개 마을이 이어지는 순서 (짝수 섬나라 기준, 홀수는 좌우 반전)
-  const REL = [[0.36, -0.52], [-0.22, -0.5], [-0.62, -0.05], [0, 0], [-0.36, 0.45], [0.44, 0.42], [0.66, 0.0]];
+  const W = 1320, TOP = 480, GAP = 720;
+  const isles = WORLDS.map((w, wi) => ({ cx: wi % 2 ? 880 : 440, cy: TOP + wi * GAP, rx: 340, ry: 290, seed: 13 + wi * 29 }));
+  const skies = WORLDS.map((w, wi) => ({ cx: wi % 2 ? 210 : 1110, cy: TOP + wi * GAP - 10, rx: 165, ry: 315, seed: 71 + wi * 17 }));
+  const H = TOP + (WORLDS.length - 1) * GAP + 480;
+  // 땅 마을 6개 (짝수 섬나라 기준, 홀수는 좌우 반전)
+  const REL = [[0.36, -0.52], [-0.22, -0.5], [-0.62, -0.05], [0, 0], [-0.36, 0.45], [0.44, 0.42]];
+  // 하늘섬 마을 3개 + 보스
+  const SKY_REL = [[-0.32, -0.66], [0.34, -0.24], [-0.3, 0.2], [0.18, 0.64]];
   const nodes = ISL.map((isl) => {
-    const I = isles[isl.wi]; const flip = isl.wi % 2 ? -1 : 1; const r = REL[isl.ii % REL.length];
+    const flip = isl.wi % 2 ? -1 : 1;
+    if (isl.sky) {
+      const S = skies[isl.wi]; const k = isl.ii - WORLDS[isl.wi].islands.length; const r = SKY_REL[Math.min(k, SKY_REL.length - 1)];
+      return { x: S.cx + flip * r[0] * S.rx, y: S.cy + r[1] * S.ry };
+    }
+    const I = isles[isl.wi]; const r = REL[isl.ii % REL.length];
     return { x: I.cx + flip * r[0] * I.rx, y: I.cy + r[1] * I.ry };
   });
-  // 섬나라 사이 뱃길 (2차 베지어 조절점)
-  const seaCtrl = (a, b, wi) => ({ x: (a.x + b.x) / 2 + (wi % 2 ? -150 : 150), y: (a.y + b.y) / 2 });
-  return { W, H, isles, nodes, seaCtrl };
+  // 섬나라 사이 뱃길, 땅→하늘 무지개 다리 (2차 베지어 조절점)
+  const seaCtrl = (a, b, wi) => ({ x: (a.x + b.x) / 2 + (wi % 2 ? 160 : -160), y: (a.y + b.y) / 2 });
+  const rainbowCtrl = (a, b) => ({ x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 220 });
+  return { W, H, isles, skies, nodes, seaCtrl, rainbowCtrl };
 })();
+const bez = (a, c, b, t) => ({ x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y });
+function mixHex(a, b, t) {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const A = p(a), B = p(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
 
 function splinePath(p, closed) {
   const n = p.length; if (n < 2) return '';
@@ -405,11 +428,15 @@ function blobPath(cx, cy, rx, ry, seed, scale = 1, n = 30) {
   return splinePath(pts, true);
 }
 function textW(s, size) { let w = 0; for (const ch of s) w += /[\x00-\x7f]/.test(ch) ? size * 0.55 : size; return w; }
+const clearedRatio = (wi, sky) => {
+  const vs = ISL.filter((x) => x.wi === wi && !x.boss && !!x.sky === sky);
+  return vs.length ? vs.filter((x) => starsOf(x.idx)).length / vs.length : 0;
+};
 
 /* 지도 그리기: 움직이지 않는 그림(SVG 한 장)과 움직이는 것(HTML 레이어)을 나눠서
    화면을 움직일 때 지도를 다시 그리지 않게 함 → 부드러운 이동/확대 */
 function buildMap(opt) {
-  const { W, H, isles, nodes } = MAP;
+  const { W, H, isles, skies, nodes } = MAP;
   const rnd = seeded(7);
   const svg = [];
   const fxl = [];
@@ -421,15 +448,15 @@ function buildMap(opt) {
   for (let i = 0; i < 9; i++) svg.push(`<ellipse cx="${f1(rnd() * W)}" cy="${f1(rnd() * H)}" rx="${f1(120 + rnd() * 160)}" ry="${f1(60 + rnd() * 80)}" fill="url(#glint)"/>`);
 
   // 물결 (HTML, 움직임)
-  const inLand = (x, y, pad) => isles.some((I) => ((x - I.cx) / (I.rx * pad)) ** 2 + ((y - I.cy) / (I.ry * pad)) ** 2 < 1);
-  for (let i = 0, k = 0; i < 260 && k < 40; i++) {
+  const inLand = (x, y, pad) => [...isles, ...skies].some((I) => ((x - I.cx) / (I.rx * pad)) ** 2 + ((y - I.cy) / (I.ry * pad)) ** 2 < 1);
+  for (let i = 0, k = 0; i < 300 && k < 36; i++) {
     const x = rnd() * W, y = rnd() * H;
-    if (inLand(x, y, 1.3)) continue;
+    if (inLand(x, y, 1.25)) continue;
     k++;
     fxl.push(`<i class="wv" style="left:${f1(x)}px;top:${f1(y)}px;animation-delay:${f1(-rnd() * 5)}s"></i>`);
   }
 
-  // 섬나라 사이 뱃길 (정지)
+  // 섬나라 사이 뱃길: 하늘 성(보스) → 다음 섬나라 첫 마을
   for (let wi = 0; wi < WORLDS.length - 1; wi++) {
     const a = nodes[lastOfWorld(wi).idx];
     const b = nodes[ISL.findIndex((x) => x.wi === wi + 1 && x.ii === 0)];
@@ -437,46 +464,75 @@ function buildMap(opt) {
     svg.push(`<path d="M${f1(a.x)},${f1(a.y)} Q${f1(c.x)},${f1(c.y)} ${f1(b.x)},${f1(b.y)}" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="14 16" opacity=".9"/>`);
   }
 
-  // 바다 친구들 (HTML, 움직임) + 작은 무인도 (정지)
+  // 바다 친구들 (섬나라 사이 바다)
   const swimmers = ['🐳', '⛵', '🐬', '🚢', '🐢', '🐠'];
   isles.forEach((I, wi) => {
-    const wx = wi % 2 ? 160 : 940;
-    fxl.push(`<span class="swim" style="left:${wx}px;top:${I.cy}px;animation-duration:${9 + wi}s"><span class="swim-y" style="animation-duration:${5 + wi * 0.7}s">${swimmers[wi % swimmers.length]}</span></span>`);
-    [[wi % 2 ? 80 : 1020, I.cy - 250, 46, 0], [wi % 2 ? 120 : 980, I.cy + 270, 36, 1]].forEach(([x, y, r, k]) => {
-      const sd = I.seed * 3 + k * 7;
-      svg.push(`<path d="${blobPath(x, y, r, r * 0.8, sd, 1.35)}" fill="#a8e6f6" opacity=".7"/>`);
-      svg.push(`<path d="${blobPath(x, y, r, r * 0.8, sd)}" fill="#f5dfa0"/>`);
-      svg.push(`<path d="${blobPath(x, y, r, r * 0.8, sd, 0.6)}" fill="#8fd27a"/>`);
-      svg.push(`<text x="${x}" y="${y + 6}" font-size="${k ? 40 : 50}" text-anchor="middle">${k ? '🪨' : '🌴'}</text>`);
-    });
+    if (wi === WORLDS.length - 1) return;
+    fxl.push(`<span class="swim" style="left:${W / 2}px;top:${I.cy + GAP_HALF()}px;animation-duration:${9 + wi}s"><span class="swim-y small" style="animation-duration:${5 + wi * 0.7}s">${swimmers[wi % swimmers.length]}</span></span>`);
   });
 
-  // 큰 섬 (정지). 잠긴 섬은 필터 대신 흐린 색으로 칠함 (필터는 느림)
+  // 큰 섬 (정지). 별을 되찾은 만큼 회색 → 색이 돌아옴
   isles.forEach((I, wi) => {
-    const world = WORLDS[wi]; const open = worldOpen(wi);
+    const world = WORLDS[wi]; const open = worldOpen(wi); const t = open ? 0.25 + 0.75 * clearedRatio(wi, false) : 0;
     svg.push(`<path d="${blobPath(I.cx, I.cy, I.rx, I.ry, I.seed, 1.16)}" fill="#a8e6f6" opacity=".7"/>`);
     svg.push(`<path d="${blobPath(I.cx, I.cy, I.rx, I.ry, I.seed, 1.05)}" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="10 18" stroke-linecap="round"/>`);
-    svg.push(`<path d="${blobPath(I.cx, I.cy, I.rx, I.ry, I.seed)}" fill="${open ? '#f5dfa0' : '#e6e0d2'}"/>`);
-    svg.push(`<path d="${blobPath(I.cx, I.cy, I.rx, I.ry, I.seed, 0.88)}" fill="${open ? world.land : '#c9cfc4'}"/>`);
+    svg.push(`<path d="${blobPath(I.cx, I.cy, I.rx, I.ry, I.seed)}" fill="${mixHex('#e6e0d2', '#f5dfa0', t)}"/>`);
+    svg.push(`<path d="${blobPath(I.cx, I.cy, I.rx, I.ry, I.seed, 0.88)}" fill="${mixHex('#cfd3cb', world.land, t)}"/>`);
     svg.push(`<path d="${blobPath(I.cx + 40, I.cy - 20, I.rx * 0.5, I.ry * 0.45, I.seed + 5)}" fill="#000" opacity=".06"/>`);
     svg.push(`<path d="${blobPath(I.cx - 70, I.cy + 50, I.rx * 0.32, I.ry * 0.3, I.seed + 9)}" fill="#fff" opacity=".12"/>`);
-    const pts = ISL.filter((x) => x.wi === wi).map((x) => [nodes[x.idx].x, nodes[x.idx].y]);
+    const pts = ISL.filter((x) => x.wi === wi && !x.sky).map((x) => [nodes[x.idx].x, nodes[x.idx].y]);
     const road = splinePath(pts, false);
     svg.push(`<path d="${road}" fill="none" stroke="${open ? '#f1d796' : '#e3ddd0'}" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>`);
     svg.push(`<path d="${road}" fill="none" stroke="${open ? '#d1ad5d' : '#bdb6a8'}" stroke-width="5" stroke-dasharray="2 16" stroke-linecap="round"/>`);
     const r2 = seeded(I.seed + 100); const placed = [];
-    for (let t = 0; t < 120 && placed.length < 11; t++) {
+    for (let k = 0; k < 120 && placed.length < 11; k++) {
       const x = I.cx + (r2() * 2 - 1) * I.rx * 0.8, y = I.cy + (r2() * 2 - 1) * I.ry * 0.8;
       if (((x - I.cx) / I.rx) ** 2 + ((y - I.cy) / I.ry) ** 2 > 0.6) continue;
       if (pts.some(([nx, ny]) => Math.hypot(nx - x, (ny + 40) - y) < 115)) continue;
       if (placed.some(([px, py]) => Math.hypot(px - x, py - y) < 55)) continue;
       placed.push([x, y]);
       const e = world.deco[placed.length % world.deco.length];
-      svg.push(`<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(40 + r2() * 20)}" text-anchor="middle" ${open ? '' : 'opacity=".4"'}>${e}</text>`);
+      svg.push(`<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(40 + r2() * 20)}" text-anchor="middle" opacity="${f1(0.35 + 0.65 * t)}">${e}</text>`);
     }
   });
 
-  // 섬나라 이름표 (정지)
+  // 무지개 다리 (땅 마지막 마을 → 하늘섬 첫 마을)
+  WORLDS.forEach((w, wi) => {
+    const lastLand = ISL.filter((x) => x.wi === wi && !x.sky).slice(-1)[0];
+    const firstSky = ISL.find((x) => x.wi === wi && x.sky);
+    if (!lastLand || !firstSky) return;
+    const a = nodes[lastLand.idx], b = nodes[firstSky.idx], c = MAP.rainbowCtrl(a, b);
+    const on = unlocked(firstSky.idx);
+    const d = `M${f1(a.x)},${f1(a.y)} Q${f1(c.x)},${f1(c.y)} ${f1(b.x)},${f1(b.y)}`;
+    ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#9775fa'].forEach((col, k) => {
+      svg.push(`<path d="${d}" fill="none" stroke="${on ? col : mixHex(col, '#dddddd', 0.75)}" stroke-width="${30 - k * 5}" stroke-linecap="round" opacity="${on ? 0.9 : 0.6}"/>`);
+    });
+  });
+
+  // 하늘섬 (구름 섬)
+  skies.forEach((S, wi) => {
+    const open = worldOpen(wi); const t = open ? 0.3 + 0.7 * clearedRatio(wi, true) : 0;
+    svg.push(`<ellipse cx="${S.cx}" cy="${S.cy + S.ry + 40}" rx="${S.rx * 0.9}" ry="26" fill="#1b4f72" opacity=".12"/>`);
+    const r3 = seeded(S.seed);
+    for (let k = 0; k < 22; k++) {
+      const a = (k / 22) * Math.PI * 2; const rr = 44 + r3() * 26;
+      svg.push(`<circle cx="${f1(S.cx + Math.cos(a) * S.rx * 1.02)}" cy="${f1(S.cy + Math.sin(a) * S.ry * 1.0)}" r="${f1(rr)}" fill="#ffffff"/>`);
+    }
+    svg.push(`<path d="${blobPath(S.cx, S.cy, S.rx, S.ry, S.seed)}" fill="#ffffff"/>`);
+    svg.push(`<path d="${blobPath(S.cx, S.cy, S.rx, S.ry, S.seed, 0.86)}" fill="${mixHex('#eef0f4', '#e7dcff', t)}"/>`);
+    const pts = ISL.filter((x) => x.wi === wi && x.sky).map((x) => [nodes[x.idx].x, nodes[x.idx].y]);
+    svg.push(`<path d="${splinePath(pts, false)}" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" opacity=".9"/>`);
+    svg.push(`<path d="${splinePath(pts, false)}" fill="none" stroke="#c9b8f5" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round"/>`);
+    const flip = wi % 2 ? -1 : 1;
+    [['✨', -0.55, -0.15], ['🌈', 0.55, -0.62], ['✨', 0.55, 0.52], ['🏰', -0.45, 0.62]].forEach(([e, dx, dy]) => {
+      svg.push(`<text x="${f1(S.cx + flip * dx * S.rx)}" y="${f1(S.cy + dy * S.ry)}" font-size="${e === '🏰' ? 56 : 34}" text-anchor="middle" opacity="${f1(0.4 + 0.6 * t)}">${e}</text>`);
+    });
+    const lab = `☁️ ${SKIES[wi] ? SKIES[wi].name : '하늘섬'}`; const lw = textW(lab, 22) + 30;
+    svg.push(`<g transform="translate(${S.cx},${S.cy - S.ry - 46})"><rect x="${f1(-lw / 2)}" y="-20" width="${f1(lw)}" height="40" rx="20" fill="#fff" stroke="#b9a6f0" stroke-width="4"/>
+      <text y="1" font-size="22" text-anchor="middle" dominant-baseline="central" fill="#6b4fc0">${lab}</text></g>`);
+  });
+
+  // 섬나라 이름표
   isles.forEach((I, wi) => {
     const world = WORLDS[wi];
     const t1 = `WORLD ${wi + 1} · ${world.name}`; const t2 = `Lv.${world.lv} · ${world.en}${store.data.worldClear[wi] ? ' 👑' : ''}`;
@@ -486,17 +542,19 @@ function buildMap(opt) {
       <text y="22" font-size="22" text-anchor="middle" dominant-baseline="central" fill="${world.color}">${t2}</text></g>`);
   });
 
-  // 마을 (정지) + 다음에 갈 마을의 반짝이는 고리 (HTML, 움직임)
+  // 마을: 별을 되찾기 전엔 흐릿, 되찾으면 반짝 (정지) + 다음 마을 고리 (움직임)
   ISL.forEach((isl, i) => {
     const n = nodes[i], un = unlocked(i), st = starsOf(i);
-    const col = isl.boss ? (un ? '#e5484d' : '#c9a3a5') : un ? isl.world.color : '#b9b2c5';
+    const base = isl.sky ? '#8f6ee8' : isl.world.color;
+    const col = isl.boss ? (un ? '#e5484d' : '#c9a3a5') : un ? (st ? base : mixHex(base, '#b9b2c5', 0.45)) : '#b9b2c5';
     const label = isl.boss ? '👑 보스' : `${isl.code} ${isl.name}`; const lw = textW(label, 22) + 28;
     const R = isl.boss ? 56 : 46;
     if (un && !st) fxl.push(`<i class="ring ${isl.boss ? 'boss' : ''}" style="left:${f1(n.x)}px;top:${f1(n.y)}px;width:${(R + 4) * 2}px;height:${(R + 4) * 2}px"></i>`);
     svg.push(`<g class="mnode ${un ? '' : 'locked'}" data-i="${i}" transform="translate(${f1(n.x)},${f1(n.y)})">
       <ellipse cx="0" cy="${R - 4}" rx="${R - 6}" ry="10" fill="#000" opacity=".13"/>
-      <circle r="${R}" fill="${isl.boss ? '#fff1f1' : un ? '#fff' : '#ece8f1'}" stroke="${col}" stroke-width="8" ${isl.boss ? 'stroke-dasharray="14 6"' : ''}/>
-      <text y="3" font-size="${isl.boss ? 60 : un ? 46 : 32}" text-anchor="middle" dominant-baseline="central" ${isl.boss && !un ? 'opacity=".45"' : ''}>${un || isl.boss ? isl.icon : '🔒'}</text>
+      <circle r="${R}" fill="${isl.boss ? '#fff1f1' : st ? '#fff' : un ? '#f3f1f6' : '#ece8f1'}" stroke="${col}" stroke-width="8" ${isl.boss ? 'stroke-dasharray="14 6"' : ''}/>
+      <text y="3" font-size="${isl.boss ? 60 : un ? 46 : 32}" text-anchor="middle" dominant-baseline="central" ${(isl.boss && !un) || (un && !st && !isl.boss) ? 'opacity=".5"' : ''}>${un || isl.boss ? isl.icon : '🔒'}</text>
+      ${st && !isl.boss ? `<text x="${R - 8}" y="${-R + 10}" font-size="26" text-anchor="middle" dominant-baseline="central">🌟</text>` : ''}
       <g transform="translate(0,70)"><rect x="${f1(-lw / 2)}" y="-19" width="${f1(lw)}" height="38" rx="19" fill="${col}" stroke="#fff" stroke-width="3"/>
         <text y="1" font-size="22" fill="#fff" text-anchor="middle" dominant-baseline="central">${label}</text></g>
       ${st || un ? `<text y="108" font-size="28" text-anchor="middle" dominant-baseline="central">${[0, 1, 2].map((k) => `<tspan fill="${k < st ? '#ffc61a' : '#ffffff'}" ${k < st ? 'stroke="#b88a00" stroke-width="1"' : 'opacity=".75"'}>★</tspan>`).join('')}</text>` : ''}
@@ -504,11 +562,11 @@ function buildMap(opt) {
   });
 
   // 꼬미 (HTML, 움직임)
-  const eq = store.data.equip;
   fxl.push(`<div class="kk-map" id="kk"><i class="kk-shadow"></i><span class="kk-boat" id="kkBoat" style="display:none">${rideEmoji()}</span><span class="kk-land" id="kkLand">${landEmoji()}</span>
+    <span class="kk-balloon" id="kkBalloon" style="display:none">🎈</span>
     <div class="kk-bob"><div class="kk-face ${landEmoji() ? 'riding' : ''}" id="kkFace">${catHTML()}</div></div></div>`);
 
-  // 잠긴 섬나라 구름 (HTML, 움직임)
+  // 잠긴 섬나라 구름 (땅 + 하늘섬 둘 다)
   isles.forEach((I, wi) => {
     const open = worldOpen(wi);
     const revealing = opt.reveal === wi;
@@ -516,9 +574,13 @@ function buildMap(opt) {
     const c = [[-170, -90, 170], [40, -140, 190], [190, -40, 160], [-90, 70, 190], [130, 120, 170], [-210, 150, 140], [0, 10, 210]]
       .map(([dx, dy, s], k) => `<span class="fog-cloud" style="left:${dx}px;top:${dy}px;font-size:${s}px;animation-delay:${-k * 0.7}s">☁️</span>`).join('');
     fxl.push(`<div class="fog ${revealing ? 'clearing' : ''}" style="left:${I.cx}px;top:${I.cy}px">${c}<span class="fog-lock">🔒 Lv.${WORLDS[wi].lv}</span></div>`);
+    const S = skies[wi];
+    const c2 = [[0, -200, 170], [-20, -40, 190], [10, 120, 170], [0, 250, 150]]
+      .map(([dx, dy, s], k) => `<span class="fog-cloud" style="left:${dx}px;top:${dy}px;font-size:${s}px;animation-delay:${-k * 0.9}s">☁️</span>`).join('');
+    fxl.push(`<div class="fog ${revealing ? 'clearing' : ''}" style="left:${S.cx}px;top:${S.cy}px">${c2}</div>`);
   });
 
-  // 지나가는 구름 (HTML, 움직임)
+  // 지나가는 구름
   for (let i = 0; i < 6; i++) {
     fxl.push(`<span class="cloud" style="top:${f1(80 + rnd() * (H - 160))}px;font-size:${f1(80 + rnd() * 70)}px;animation-duration:${f1(60 + rnd() * 60)}s;animation-delay:${f1(-rnd() * 120)}s">☁️</span>`);
   }
@@ -527,6 +589,7 @@ function buildMap(opt) {
     fx: `<div class="map-fx">${fxl.join('')}</div>`,
   };
 }
+const GAP_HALF = () => 360;
 
 let mapState = null;
 function renderMap(opt = {}) {
@@ -662,7 +725,7 @@ function renderMap(opt = {}) {
   $('#zcat').onclick = () => { sfx.tap(); mapState.follow = true; const n = node(mapState.pos); flyTo(n.x, n.y, defS()); };
   $('#zall').onclick = () => { sfx.tap(); flyTo(MAP.W / 2, MAP.H / 2, minS(), 800); };
 
-  // 섬 사이를 걷기 (바다는 카누로 건너요)
+  // 섬 사이를 걷기 (땅은 땅 탈것, 하늘섬은 풍선, 바다는 배)
   const walkTo = async (target) => {
     if (mapState.walking || target === mapState.pos) return;
     mapState.walking = true; mapState.follow = true;
@@ -671,18 +734,22 @@ function renderMap(opt = {}) {
       const from = mapState.pos, to = from + dir;
       const a = node(from), b = node(to);
       const sea = ISL[from].wi !== ISL[to].wi;
+      const rainbow = !sea && !!ISL[from].sky !== !!ISL[to].sky; // 땅 ↔ 하늘섬
       $('#kkFace').classList.toggle('flip', b.x < a.x);
       $('#kkBoat').style.display = sea ? '' : 'none';
-      $('#kkLand').style.display = sea ? 'none' : '';
-      const c = sea ? MAP.seaCtrl(dir > 0 ? a : b, dir > 0 ? b : a, ISL[Math.min(from, to)].wi) : null;
-      const dur = sea ? 1800 : 430;
+      $('#kkLand').style.display = sea || rainbow ? 'none' : '';
+      $('#kkBalloon').style.display = rainbow ? '' : 'none';
+      const c = sea ? MAP.seaCtrl(dir > 0 ? a : b, dir > 0 ? b : a, ISL[Math.min(from, to)].wi)
+        : rainbow ? MAP.rainbowCtrl(dir > 0 ? a : b, dir > 0 ? b : a) : null;
+      const dur = sea ? 1800 : rainbow ? 1700 : 430;
       if (sea) speakKo('배 타고 출발!');
+      if (rainbow) speakKo(dir > 0 ? '풍선 타고 무지개 다리 위로!' : '무지개 다리를 타고 내려가자!');
       await tween(dur, (k) => {
-        const e = sea ? easeInOut(k) : k;
+        const e = c ? easeInOut(k) : k;
         let x, y;
-        if (sea) { x = (1 - e) ** 2 * a.x + 2 * (1 - e) * e * c.x + e * e * b.x; y = (1 - e) ** 2 * a.y + 2 * (1 - e) * e * c.y + e * e * b.y; }
+        if (c) ({ x, y } = bez(a, c, b, e));
         else { x = a.x + (b.x - a.x) * e; y = a.y + (b.y - a.y) * e; }
-        const lift = sea ? Math.sin(k * Math.PI * 8) * 5 : Math.sin(k * Math.PI) * 30;
+        const lift = sea ? Math.sin(k * Math.PI * 8) * 5 : rainbow ? Math.sin(k * Math.PI * 4) * 6 : Math.sin(k * Math.PI) * 30;
         setCat(x, y, lift);
         if (mapState.follow) {
           const t = centerFor(x, y, cam.s);
@@ -691,14 +758,21 @@ function renderMap(opt = {}) {
       }, isAlive);
       if (!alive) return;
       mapState.pos = to; sfx.step();
+      $('#kkBalloon').style.display = 'none';
+      if (sea || rainbow) { $('#kkBoat').style.display = 'none'; $('#kkLand').style.display = ''; }
       if (sea) {
-        $('#kkBoat').style.display = 'none'; $('#kkLand').style.display = '';
-        const fog = $('.fog.clearing'); if (fog) { fog.classList.add('go'); sfx.win(); popText(`🏝️ ${ISL[to].world.name} 도착!`); }
+        $$('.fog.clearing').forEach((fog) => fog.classList.add('go'));
+        if ($('.fog.clearing')) { sfx.win(); popText(`🏝️ ${ISL[to].world.name} 도착!`); }
       }
+      if (rainbow && dir > 0) popText('☁️ 하늘섬 도착!');
     }
     store.data.pos = mapState.pos; store.save();
     mapState.walking = false;
     updatePanel(); speak(ISL[mapState.pos].en);
+    // 처음 도착한 곳이면 이야기 보여주기
+    const here = ISL[mapState.pos];
+    if (here.ii === 0 && !seen(`w${here.wi}`)) setTimeout(() => playStory(`w${here.wi}`), 500);
+    else if (here.sky && !here.boss && !seen(`sky${here.wi}`)) setTimeout(() => playStory(`sky${here.wi}`), 500);
   };
   mapState.walkTo = walkTo;
 
@@ -727,6 +801,10 @@ function renderMap(opt = {}) {
     if (e.key === '-') zoomAt(vw() / 2, vh() / 2, 0.8);
   };
   if (typeof opt.walkTo === 'number' && opt.walkTo < ISL.length) setTimeout(() => walkTo(opt.walkTo), 700);
+  else {
+    const here = ISL[mapState.pos]; const key = here.sky && !here.boss ? `sky${here.wi}` : `w${here.wi}`;
+    if (!seen(key)) setTimeout(() => { if (alive && !$('.modal')) playStory(key); }, opt.intro ? 1900 : 500);
+  }
 }
 
 function onNode(i, fromKey = false) {
@@ -749,7 +827,7 @@ function updatePanel() {
     <div class="p-info">
       <span class="p-icon">${isl.icon}</span>
       <div class="p-text">
-        <div class="p-world">WORLD ${isl.wi + 1} · Lv.${isl.world.lv} ${isl.world.name}</div>
+        <div class="p-world">WORLD ${isl.wi + 1} · Lv.${isl.world.lv} ${isl.sky && SKIES[isl.wi] ? `☁️ ${SKIES[isl.wi].name}` : isl.world.name}</div>
         <div class="p-name">${isl.boss ? '👑' : isl.code} ${isl.name} <span class="en">${isl.en}</span></div>
         <div class="p-words">${isl.boss ? `${isl.words.length}단어 · ❤️×3` : isl.words.map((w) => w.p).join(' ')} <span class="p-stars">${starsHTML(st)}</span></div>
       </div>
@@ -774,7 +852,7 @@ function renderBook() {
       <h2 class="top-title">📖 ${KID}의 단어장</h2><span class="spacer"></span><span class="pill">${n} / ${all.length}</span></div>
     <p class="book-tip">배운 단어를 누르면 읽어줘요. ❓ 단어는 마을에 가면 열려요!</p>
     ${WORLDS.map((world, wi) => `<h3 class="book-world" style="--wc:${world.color}">WORLD ${wi + 1} · ${world.name}</h3>
-      ${world.islands.map((isl, ii) => `<h4 class="book-isl">${isl.icon} ${wi + 1}-${ii + 1} ${isl.name}</h4>
+      ${ISL.filter((x) => x.wi === wi && !x.boss).map((isl) => `<h4 class="book-isl">${isl.sky ? '☁️ ' : ''}${isl.icon} ${isl.code} ${isl.name}${isl.sky ? ' <small>(움직임·느낌 말)</small>' : ''}</h4>
       <div class="book-grid">${isl.words.map((w) => store.data.learned[w.w]
         ? `<button class="book-item" data-w="${w.w}">${picHTML(w, 'pic md')}<span class="en">${w.w}</span><span class="k">${w.k}</span></button>`
         : '<div class="book-item locked"><span class="pic md">❓</span><span class="en">? ? ?</span></div>').join('')}</div>`).join('')}`).join('')}
@@ -825,7 +903,7 @@ function stageShell(inner, opts = {}) {
       <div class="steps">${steps}</div>
       <div class="combo" id="combo">${run.combo >= 2 ? '🔥' + run.combo : ''}</div>
     </div>
-    <div class="bubble-row"><span class="cat small">${catHTML()}</span><div class="bubble">${STEP_META[run.steps[run.step].type].tip}</div></div>
+    <div class="bubble-row">${opts.who ? `<span class="cat small who">${opts.who.split(' ')[0]}</span>` : `<span class="cat small">${catHTML()}</span>`}<div class="bubble">${opts.tip || STEP_META[run.steps[run.step].type].tip}</div></div>
     <div class="stage-body">${inner}</div>
   </div>`;
   $('#quit').onclick = () => ask('그만하고 지도로 갈까?<br><small>지금 마을은 저장되지 않아요.</small>', '그만할래', () => renderMap());
@@ -834,7 +912,11 @@ function showStep() {
   const step = run.steps[run.step];
   ({ cards: stepCards, match: stepMatch, snake: stepSnake, balloon: stepBalloon, mole: stepMole, spell: stepSpell, sentence: stepSentence, rain: stepRain })[step.type](step);
 }
-function nextStep() { if (MINI_GAMES.includes(run.steps[run.step].type)) missionEvent('mini'); run.step++; if (run.step >= run.steps.length) showResult(); else showStep(); }
+function nextStep() {
+  const doneType = run.steps[run.step].type;
+  if (MINI_GAMES.includes(doneType)) missionEvent('mini');
+  pieceToast(run.step + 1, run.steps.length, doneType);
+  run.step++; if (run.step >= run.steps.length) showResult(); else showStep(); }
 function finishGame(text) {
   popText(text || pick(['Great! 👍', 'Good job! 🌟', 'Awesome! 🎉', 'Super! 💪', 'Perfect! 💯']));
   setTimeout(nextStep, 1100);
@@ -863,13 +945,21 @@ const hudHTML = (goal, label = '이 단어를 찾아요!') => `<div class="catch
 /* ---------- 단어 카드 ---------- */
 function stepCards() {
   const W = run.words; let k = 0; const seen = new Set();
+  // 마을 친구의 부탁 (이야기)
+  const [h1, h2] = shuffle(W).slice(0, 2);
+  const whoName = run.isl.who.split(' ').slice(1).join(' ');
+  const plea = run.isl.sky
+    ? `말의 별이 사라져서 "${h1.k}", "${h2.k}" 같은 말이 생각이 안 나! ${kidYa()}, 도와줄래?`
+    : `말의 별이 사라져서 ${h1.k}, ${h2.k} 이름이 생각이 안 나! ${kidYa()}, 도와줄래?`;
+  let firstDraw = true;
   stageShell(`<div class="card-area">
       <button class="nav" id="prev" aria-label="이전 카드">◀</button>
       <div class="card-wrap" id="cardWrap"></div>
       <button class="nav" id="next" aria-label="다음 카드">▶</button>
     </div>
     <div class="dots" id="dots"></div>
-    <div class="bottom"><button class="btn big primary hidden" id="go">게임하러 가기 ▶</button></div>`);
+    <div class="bottom"><button class="btn big primary hidden" id="go">게임하러 가기 ▶</button></div>`,
+  { who: run.isl.who, tip: `<b>${whoName}</b>: ${plea}` });
   const draw = (dir = 0) => {
     const w = W[k]; seen.add(k); store.data.learned[w.w] = 1; store.save(); missionEvent('card');
     $('#cardWrap').innerHTML = `<div class="card ${dir > 0 ? 'in-right' : dir < 0 ? 'in-left' : ''}" id="card">
@@ -890,7 +980,7 @@ function stepCards() {
     $('#dots').innerHTML = W.map((_, j) => `<i class="${j === k ? 'on' : ''} ${seen.has(j) ? 'seen' : ''}"></i>`).join('');
     $('#prev').disabled = k === 0; $('#next').disabled = k === W.length - 1;
     if (seen.size === W.length) $('#go').classList.remove('hidden');
-    speak(w.w);
+    if (firstDraw) { firstDraw = false; speakKo(`${whoName}: ${plea}`); } else speak(w.w);
     const card = $('#card'); let sx = null, sy = 0;
     card.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; });
     card.addEventListener('pointerup', (e) => {
@@ -1430,6 +1520,7 @@ function showResult() {
     <h2>${isl.icon} ${isl.code} ${isl.name} 클리어!</h2>
     <div class="big-stars">${[0, 1, 2].map((j) => `<span class="bs ${j < stars ? 'on' : ''}" style="animation-delay:${0.3 + j * 0.35}s">★</span>`).join('')}</div>
     <p class="msg">${msg}</p>
+    <div class="star-back">🌟 <b>${isl.name}</b>에 말의 별이 돌아왔어요!<br><small>${isl.who}: "고마워, ${kidYa()}! 이제 다 기억났어!"</small></div>
     <div class="reward-row">
       <span class="pill">🪙 +${coins}</span>
       ${run.bestCombo >= 3 ? `<span class="pill">🔥 최고 ${run.bestCombo}콤보</span>` : ''}
@@ -1451,6 +1542,72 @@ function showResult() {
   $('#again').onclick = () => startStage(idx);
   $('#map').onclick = () => { store.data.pos = idx; store.save(); renderMap(); };
   if (hasNext) $('#next').onclick = () => { store.data.pos = idx; store.save(); renderMap({ walkTo: idx + 1 }); };
+}
+
+/* ================= 📖 이야기 「꼬미와 사라진 말의 별」 ================= */
+const josa = (word, a, b) => word + (hasBatchim(word) ? a : b);
+function storyFmt(t) {
+  return t.replace(/\{ya\}/g, kidYa()).replace(/\{nameReul\}/g, josa(KID, '을', '를')).replace(/\{nameEun\}/g, josa(KID, '은', '는'))
+    .replace(/\{name\}/g, KID).replace(/\{pet\}/g, PET);
+}
+const BASE_STORY = {
+  prologue: [
+    { art: '🏝️ ⭐ 🏝️ ⭐ 🏝️', text: '옛날 옛적, 바다 위 영어 섬나라에는 단어마다 반짝이는 "말의 별"이 있었어요. 별 덕분에 섬은 늘 알록달록했지요.' },
+    { art: '👻 🐲 🤖 👾 💨', text: '그런데 어느 날, 장난꾸러기 몬스터 넷이 말의 별을 몽땅 훔쳐 갔어요! 섬은 회색이 되고, 아무도 물건 이름을 부를 수 없게 됐어요.' },
+    { art: '🐱 💌', text: '고양이 {pet}가 {nameReul} 찾아왔어요. "{ya}, 나랑 같이 말의 별을 되찾아 줄래?"' },
+    { art: '👑 ✨', text: '"별을 모두 되찾으면 {nameEun} 영어 섬나라의 공주님이 될 거야! 자, 출발!"' },
+  ],
+  ending: [
+    { art: '🏝️ ✨ ☁️ ✨ 🏝️', text: '말의 별이 모두 돌아왔어요! 영어 섬나라가 다시 알록달록, 반짝반짝 빛나요.' },
+    { art: '👻 🐲 🤖 👾 🐱', text: '몬스터 친구들과 마을 친구들이 모두 모여서 {nameReul} 위한 축제를 열었어요. 🎆' },
+    { art: '👸 👑 🎉', text: '여왕님이 왕관을 씌워 주셨어요. "이제 {nameEun} 영어 섬나라의 공주님이에요!"' },
+    { art: '🐱 💖', text: '{pet}: "{ya}, 함께해서 정말 즐거웠어! 앞으로도 같이 단어 모험하자!"' },
+  ],
+};
+function storyPages(key) {
+  if (BASE_STORY[key]) return BASE_STORY[key];
+  const m = key.match(/^(w|sky|boss|bw)(\d+)$/); if (!m) return [];
+  const S = WORLD_STORY[+m[2]]; if (!S) return [];
+  return { w: S.intro, sky: S.sky, boss: S.bossIntro, bw: S.bossWin }[m[1]] || [];
+}
+const seen = (key) => !!(store.data.seen && store.data.seen[key]);
+function playStory(key, then) {
+  const pages = storyPages(key);
+  store.data.seen = store.data.seen || {};
+  if (!pages.length) { if (then) then(); return; }
+  let i = 0;
+  const el = document.createElement('div');
+  el.className = 'modal story';
+  document.body.appendChild(el);
+  const done = () => { store.data.seen[key] = true; store.save(); el.remove(); try { speechSynthesis.cancel(); } catch (e) { /* 무시 */ } if (then) then(); };
+  const show = () => {
+    const p = pages[i]; const text = storyFmt(p.text);
+    el.innerHTML = `<div class="storybook">
+      <div class="sb-art">${p.art.split(' ').map((a, k) => `<span style="animation-delay:${k * 0.12}s">${a}</span>`).join('')}</div>
+      <p class="sb-text">${text}</p>
+      <div class="sb-dots">${pages.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="btn-row"><button class="btn small" data-a="skip">건너뛰기</button>
+        <button class="btn primary" data-a="next">${i < pages.length - 1 ? '다음 ▶' : '좋아!'}</button></div></div>`;
+    speakKo(text.replace(/["“”]/g, ''));
+  };
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    sfx.tap();
+    if (b.dataset.a === 'skip') return done();
+    i++; if (i >= pages.length) done(); else show();
+  });
+  show();
+}
+/* 단계가 끝날 때마다 별 조각이 모이는 알림 */
+const PIECE_TEXT = {
+  cards: '단어를 모두 만났어!', match: '짝꿍을 다 찾아 줬어!', snake: '지렁이가 냠냠 다 먹었어!', balloon: '풍선을 팡팡 다 터뜨렸어!',
+  mole: '두더지를 콩콩 다 잡았어!', spell: '철자 마법 성공!', sentence: '문장도 술술!', rain: '말의 별 완성!',
+};
+function pieceToast(got, total, type) {
+  const el = document.createElement('div');
+  el.className = 'piece-toast';
+  el.innerHTML = `<span class="pt-stars">${Array.from({ length: total }, (_, k) => (k < got ? '⭐' : '☆')).join('')}</span><span>별 조각 ${got}/${total} · ${PIECE_TEXT[type] || '잘했어!'}</span>`;
+  fx.appendChild(el); setTimeout(() => el.remove(), 2200);
 }
 
 /* ================= 🎯 미션 (코인 모으는 곳) ================= */
@@ -1786,6 +1943,7 @@ function startBattle(cfg) {
 
 function startBoss(idx) {
   const isl = ISL[idx];
+  if (!seen(`boss${isl.wi}`)) return playStory(`boss${isl.wi}`, () => startBoss(idx));
   const pool = [...isl.words, ...shuffle(ISL.filter((x) => !x.boss && x.wi < isl.wi).flatMap((x) => x.words)).slice(0, 12)];
   startBattle({
     idx, foe: { e: isl.icon, name: isl.name }, hp: 10, words: isl.words, pool, color: '#e5484d',
@@ -1821,7 +1979,27 @@ function startReview() {
   });
 }
 
-function showBossWin(idx, hearts) {
+function showBossWin(idx, hearts, storyDone = false) {
+  const isl0 = ISL[idx];
+  // 처음 이겼을 때: 몬스터가 친구가 되는 이야기 → (마지막 보스면) 공주 엔딩
+  if (!storyDone && !starsOf(idx)) {
+    const last = idx === ISL.length - 1;
+    const after = () => showBossWin(idx, hearts, true);
+    playStory(`bw${isl0.wi}`, () => {
+      if (!last) return after();
+      playStory('ending', () => {
+        const d = store.data;
+        d.princess = true; d.owned.h_crown = true; d.owned.o_sari = true; d.equip.head = 'h_crown'; d.equip.outfit = 'o_sari'; d.coins += 200; store.save();
+        const el = document.createElement('div');
+        el.className = 'modal';
+        el.innerHTML = `<div class="modal-box reveal"><div class="reveal-e">👑</div>
+          <p><b>${KID} 공주님</b> 탄생!<br>공주 왕관 👑 + 공주 드레스 🥻 + 🪙200</p><button class="btn primary big" id="okp">좋아!</button></div>`;
+        document.body.appendChild(el); confetti(60); sfx.win();
+        $('#okp').onclick = () => { el.remove(); after(); };
+      });
+    });
+    return;
+  }
   leaveScreen();
   const isl = ISL[idx];
   const prev = starsOf(idx);
@@ -2069,7 +2247,7 @@ function renderParent() {
   if ($('#install')) $('#install').onclick = async () => { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { /* 무시 */ } installEvt = null; renderParent(); };
   const box = $('#codeBox');
   const markBackup = () => { store.data.lastBackup = todayKey(); store.save(); };
-  $('#expFile').onclick = () => {
+  if ($('#expFile')) $('#expFile').onclick = () => {
     try {
       const blob = new Blob([JSON.stringify({ app: 'word-island', saved: new Date().toISOString(), code: exportCode() })], { type: 'application/json' });
       const a = document.createElement('a');

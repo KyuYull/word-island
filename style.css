@@ -522,6 +522,30 @@ button:focus-visible { outline: 4px solid var(--pri); outline-offset: 3px; }
 .home-tip { max-width: 440px; background: #fff6d6; border: 2px solid #ffd76b; border-radius: 16px; padding: 10px 14px; font-size: .95rem; text-align: left; }
 .pcard.warn { border: 3px solid #ffcf33; }
 .file-btn { display: inline-flex; align-items: center; cursor: pointer; }
+/* ---------- 이야기 ---------- */
+.modal.story { background: rgba(40, 30, 70, .55); }
+.storybook {
+  width: min(520px, 100%); max-width: 100%; background: linear-gradient(180deg, #fffaf0, #fff1f6); border-radius: 30px; padding: 22px 20px 18px;
+  box-shadow: 0 20px 50px rgba(30, 20, 60, .35); border: 6px solid #ffd6e7; text-align: center; animation: popIn .35s;
+}
+.sb-art { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; font-size: clamp(2.8rem, 12vw, 4.2rem); line-height: 1.1; min-height: 1.2em; margin-bottom: 12px; }
+.sb-art span { animation: storyIn .5s backwards; }
+.sb-text { font-size: clamp(1.15rem, 4.5vw, 1.4rem); line-height: 1.55; margin: 0 0 14px; text-wrap: pretty; }
+.sb-dots { display: flex; justify-content: center; gap: 6px; margin-bottom: 12px; }
+.sb-dots i { width: 10px; height: 10px; border-radius: 50%; background: #e8dff3; }
+.sb-dots i.on { background: var(--pri); }
+.piece-toast {
+  position: absolute; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); translate: -50% 0; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; background: #fff; border: 4px solid #ffd84d; border-radius: 20px;
+  padding: 8px 18px; box-shadow: var(--shadow); font-size: 1.05rem; white-space: nowrap; animation: toastIn 2.2s ease forwards;
+}
+.pt-stars { font-size: 1.3rem; letter-spacing: 2px; }
+.star-back { background: #fff6d6; border-radius: 18px; padding: 10px 16px; font-size: 1.15rem; max-width: 460px; }
+.star-back small { color: var(--ink-soft); font-size: .95rem; }
+.cat.small.who { font-size: 3rem; }
+.bubble b { color: var(--pri-d); font-weight: normal; }
+.kk-balloon { font-size: 58px; line-height: 1; top: -86px; animation: bounce 1.2s ease-in-out infinite; }
+.swim-y.small { font-size: 46px; }
 /* ---------- 철자 / 문장 ---------- */
 .q-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: center; }
 .q-text { display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -607,6 +631,8 @@ button:focus-visible { outline: 4px solid var(--pri); outline-offset: 3px; }
 @keyframes foeDie { to { rotate: 200deg; scale: 0; opacity: 0; } }
 @keyframes stampIn { 0% { transform: scale(2.2) rotate(-20deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @keyframes twirl { 0% { transform: rotateY(0) scale(.9); } 60% { transform: rotateY(360deg) scale(1.08); } 100% { transform: rotateY(360deg) scale(1); } }
+@keyframes storyIn { from { transform: translateY(20px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes toastIn { 0% { opacity: 0; transform: translateY(-20px); } 12%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 @keyframes bounceX { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -12px); } }
