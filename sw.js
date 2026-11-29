@@ -1,6 +1,6 @@
 /* 오프라인에서도 열리게 앱 파일을 저장해 둠.
    앱 파일은 인터넷이 되면 항상 새 버전을 먼저 받고(업데이트 바로 반영), 안 되면 저장본을 씀. */
-const CACHE = 'word-island-v3';
+const CACHE = 'word-island-v4';
 const ASSETS = [
   './', './index.html', './style.css', './js/words.js', './js/app.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',

@@ -22,21 +22,82 @@ WORLDS.forEach((world, wi) => {
 const lastOfWorld = (wi) => ISL.filter((x) => x.wi === wi).slice(-1)[0];
 
 /* 꼬미 상점 물건 */
+/* 상점 칸 (꼬미에게 겹쳐 입히는 순서와 상관없이, 탭 순서) */
+const SLOTS = [
+  { id: 'head', name: '모자', icon: '👒' }, { id: 'face', name: '얼굴', icon: '👓' }, { id: 'outfit', name: '옷', icon: '👗' },
+  { id: 'back', name: '등', icon: '🦋' }, { id: 'hand', name: '손', icon: '🪄' }, { id: 'fur', name: '털 색', icon: '🎨' },
+  { id: 'pet', name: '친구', icon: '🐰' }, { id: 'land', name: '땅 탈것', icon: '🛴' }, { id: 'ride', name: '바다 탈것', icon: '⛵' },
+];
+const DEFAULT_ITEM = { land: 'l_walk', ride: 'r_canoe', fur: 'c_orange' }; // 벗을 수 없고 기본으로 갖고 있는 것
 const SHOP = [
   { id: 'h_ribbon', slot: 'head', e: '🎀', name: '리본', price: 30 },
-  { id: 'h_flower', slot: 'head', e: '🌸', name: '꽃핀', price: 30 },
+  { id: 'h_flower', slot: 'head', e: '🌸', name: '벚꽃 핀', price: 30 },
+  { id: 'h_straw', slot: 'head', e: '🍓', name: '딸기 모자', price: 40 },
   { id: 'h_cap', slot: 'head', e: '🧢', name: '야구 모자', price: 50 },
-  { id: 'h_helmet', slot: 'head', e: '⛑️', name: '구조대 모자', price: 70 },
+  { id: 'h_daisy', slot: 'head', e: '🌼', name: '데이지 꽃', price: 50 },
+  { id: 'h_sunhat', slot: 'head', e: '👒', name: '밀짚모자', price: 60 },
+  { id: 'h_cupcake', slot: 'head', e: '🧁', name: '컵케이크 모자', price: 70 },
   { id: 'h_tophat', slot: 'head', e: '🎩', name: '마술사 모자', price: 90 },
   { id: 'h_grad', slot: 'head', e: '🎓', name: '박사 모자', price: 120 },
-  { id: 'h_crown', slot: 'head', e: '👑', name: '왕관', price: 200 },
+  { id: 'h_gem', slot: 'head', e: '💎', name: '보석 핀', price: 150 },
+  { id: 'h_unicorn', slot: 'head', e: '🦄', name: '유니콘 머리띠', price: 180 },
+  { id: 'h_crown', slot: 'head', e: '👑', name: '공주 왕관', price: 250 },
+  { id: 'f_sparkle', slot: 'face', e: '✨', name: '반짝이', price: 30 },
   { id: 'f_glasses', slot: 'face', e: '👓', name: '동그란 안경', price: 40 },
+  { id: 'f_heart', slot: 'face', e: '💗', name: '하트 볼터치', price: 50 },
   { id: 'f_goggles', slot: 'face', e: '🥽', name: '수경', price: 60 },
   { id: 'f_sun', slot: 'face', e: '🕶️', name: '선글라스', price: 80 },
+  { id: 'f_mask', slot: 'face', e: '🎭', name: '무도회 가면', price: 100 },
+  { id: 'o_tshirt', slot: 'outfit', e: '👕', name: '티셔츠', price: 40 },
+  { id: 'o_blouse', slot: 'outfit', e: '👚', name: '블라우스', price: 50 },
+  { id: 'o_swim', slot: 'outfit', e: '🩱', name: '수영복', price: 60 },
+  { id: 'o_coat', slot: 'outfit', e: '🧥', name: '코트', price: 70 },
+  { id: 'o_judo', slot: 'outfit', e: '🥋', name: '태권도복', price: 80 },
+  { id: 'o_dress', slot: 'outfit', e: '👗', name: '드레스', price: 120 },
+  { id: 'o_kimono', slot: 'outfit', e: '👘', name: '꽃무늬 옷', price: 140 },
+  { id: 'o_sari', slot: 'outfit', e: '🥻', name: '공주 드레스', price: 200 },
+  { id: 'b_bag', slot: 'back', e: '🎒', name: '책가방', price: 40 },
+  { id: 'b_star', slot: 'back', e: '⭐', name: '별빛', price: 80 },
+  { id: 'b_wing', slot: 'back', e: '🦋', name: '나비 날개', price: 120 },
+  { id: 'b_rainbow', slot: 'back', e: '🌈', name: '무지개', price: 160 },
+  { id: 'b_moon', slot: 'back', e: '🌙', name: '달님', price: 140 },
+  { id: 'n_balloon', slot: 'hand', e: '🎈', name: '풍선', price: 30 },
+  { id: 'n_ice', slot: 'hand', e: '🍦', name: '아이스크림', price: 30 },
+  { id: 'n_candy', slot: 'hand', e: '🍭', name: '막대사탕', price: 30 },
+  { id: 'n_umbrella', slot: 'hand', e: '☂️', name: '우산', price: 40 },
+  { id: 'n_bouquet', slot: 'hand', e: '💐', name: '꽃다발', price: 60 },
+  { id: 'n_bear', slot: 'hand', e: '🧸', name: '곰 인형', price: 70 },
+  { id: 'n_wand', slot: 'hand', e: '🪄', name: '요술봉', price: 100 },
+  { id: 'n_mirror', slot: 'hand', e: '🪞', name: '손거울', price: 80 },
+  { id: 'c_orange', slot: 'fur', e: '🧡', name: '주황 고양이', price: 0, filter: 'none' },
+  { id: 'c_pink', slot: 'fur', e: '🩷', name: '분홍 고양이', price: 80, filter: 'hue-rotate(-58deg) saturate(.85) brightness(1.15)' },
+  { id: 'c_mint', slot: 'fur', e: '💚', name: '민트 고양이', price: 100, filter: 'hue-rotate(110deg) saturate(.8) brightness(1.08)' },
+  { id: 'c_sky', slot: 'fur', e: '🩵', name: '하늘 고양이', price: 100, filter: 'hue-rotate(170deg) saturate(.9) brightness(1.1)' },
+  { id: 'c_purple', slot: 'fur', e: '💜', name: '보라 고양이', price: 120, filter: 'hue-rotate(215deg) saturate(1.05)' },
+  { id: 'c_white', slot: 'fur', e: '🤍', name: '하얀 고양이', price: 150, filter: 'grayscale(1) brightness(1.45) contrast(.9)' },
+  { id: 'p_chick', slot: 'pet', e: '🐥', name: '병아리', price: 80 },
+  { id: 'p_hamster', slot: 'pet', e: '🐹', name: '햄스터', price: 90 },
+  { id: 'p_bunny', slot: 'pet', e: '🐰', name: '토끼', price: 100 },
+  { id: 'p_puppy', slot: 'pet', e: '🐶', name: '강아지', price: 100 },
+  { id: 'p_penguin', slot: 'pet', e: '🐧', name: '펭귄', price: 120 },
+  { id: 'p_unicorn', slot: 'pet', e: '🦄', name: '아기 유니콘', price: 250 },
+  { id: 'p_b1', slot: 'pet', e: '👻', name: '유령 친구', price: 0, boss: 0 },
+  { id: 'p_b2', slot: 'pet', e: '🐲', name: '드래곤 친구', price: 0, boss: 1 },
+  { id: 'p_b3', slot: 'pet', e: '🤖', name: '로봇 친구', price: 0, boss: 2 },
+  { id: 'p_b4', slot: 'pet', e: '👾', name: '우주 친구', price: 0, boss: 3 },
+  { id: 'l_walk', slot: 'land', e: '🐾', name: '걸어가기', price: 0 },
+  { id: 'l_scooter', slot: 'land', e: '🛴', name: '킥보드', price: 60 },
+  { id: 'l_skate', slot: 'land', e: '🛼', name: '롤러스케이트', price: 80 },
+  { id: 'l_bike', slot: 'land', e: '🚲', name: '자전거', price: 100 },
+  { id: 'l_pony', slot: 'land', e: '🐴', name: '조랑말', price: 150 },
+  { id: 'l_car', slot: 'land', e: '🚗', name: '미니카', price: 200 },
+  { id: 'l_unicorn', slot: 'land', e: '🦄', name: '유니콘', price: 300 },
   { id: 'r_canoe', slot: 'ride', e: '🛶', name: '카누', price: 0 },
   { id: 'r_sail', slot: 'ride', e: '⛵', name: '돛단배', price: 80 },
   { id: 'r_speed', slot: 'ride', e: '🚤', name: '모터보트', price: 120 },
+  { id: 'r_swan', slot: 'ride', e: '🦢', name: '백조 보트', price: 150 },
   { id: 'r_ship', slot: 'ride', e: '🛳️', name: '유람선', price: 180 },
+  { id: 'r_whale', slot: 'ride', e: '🐳', name: '고래 타기', price: 200 },
   { id: 'r_rocket', slot: 'ride', e: '🚀', name: '로켓', price: 250 },
   { id: 'r_ufo', slot: 'ride', e: '🛸', name: 'UFO', price: 300 },
 ];
@@ -64,7 +125,7 @@ const store = {
     d.stars = d.stars || {}; d.coins = d.coins || 0; d.learned = d.learned || {};
     d.wrong = d.wrong || {}; d.worldClear = d.worldClear || {};
     d.owned = d.owned || { r_canoe: true };
-    d.equip = d.equip || { ride: 'r_canoe' };
+    d.equip = Object.assign({ ride: 'r_canoe', land: 'l_walk', fur: 'c_orange' }, d.equip || {});
     d.chests = d.chests || 0;
     d.settings = Object.assign({ kidName: '', limit: 0, rate: 1, sfx: true }, d.settings || {});
     d.attend = d.attend || { last: '', streak: 0, total: 0 };
@@ -248,11 +309,20 @@ const reviewWords = () => ISL.filter((x) => !x.boss).flatMap((x) => x.words)
   .sort((a, b) => store.data.wrong[b.w] - store.data.wrong[a.w]).slice(0, 6);
 
 /* 꼬미 (꾸미기 아이템을 쓴 모습) */
-function catHTML(cls = '') {
-  const e = store.data.equip || {};
-  return `<span class="kcat ${cls}"><span class="kc-body">🐱</span>${e.head ? `<span class="kc-head">${ITEM[e.head].e}</span>` : ''}${e.face ? `<span class="kc-face">${ITEM[e.face].e}</span>` : ''}</span>`;
+/* eq를 주면 그 차림으로 (상점 입어보기용), 없으면 지금 입은 차림 */
+function catHTML(cls = '', eq = null) {
+  const e = eq || store.data.equip || {};
+  const it = (slot) => (e[slot] && ITEM[e[slot]]) || null;
+  const fur = it('fur');
+  const lay = (slot, c) => (it(slot) ? `<span class="${c}">${it(slot).e}</span>` : '');
+  return `<span class="kcat ${cls} ${it('outfit') ? 'has-outfit' : ''} ${it('pet') ? 'has-pet' : ''}">${lay('back', 'kc-back')}${lay('outfit', 'kc-outfit')}`
+    + `<span class="kc-body"${fur && fur.filter !== 'none' ? ` style="filter:${fur.filter}"` : ''}>🐱</span>`
+    + `${lay('face', 'kc-face')}${lay('head', 'kc-head')}${lay('hand', 'kc-hand')}${lay('pet', 'kc-pet')}</span>`;
 }
 const rideEmoji = () => (ITEM[store.data.equip.ride] || ITEM.r_canoe).e;
+const landEmoji = () => { const i = ITEM[store.data.equip.land]; return i && i.id !== 'l_walk' ? i.e : ''; };
+const bossBeaten = (wi) => { const b = ISL.find((x) => x.boss && x.wi === wi); return !!(b && starsOf(b.idx)); };
+const owns = (i) => (i.boss !== undefined ? bossBeaten(i.boss) : !!store.data.owned[i.id] || DEFAULT_ITEM[i.slot] === i.id);
 const worldOpen = (wi) => unlocked(ISL.findIndex((x) => x.wi === wi));
 const totalStars = () => Object.values(store.data.stars).reduce((a, b) => a + b, 0);
 const firstOpenIdx = () => { const i = ISL.findIndex((x, k) => unlocked(k) && !starsOf(k)); return i < 0 ? ISL.length - 1 : i; };
@@ -263,7 +333,8 @@ function renderHome() {
   const named = !!store.data.settings.kidName;
   const A = store.data.attend;
   app.innerHTML = `<div class="screen home">
-    <button class="parent-btn" id="parent" aria-label="부모 메뉴">👨‍👩‍👧 부모</button>
+    <button class="parent-btn" id="parent" aria-label="부모 메뉴">👨‍👩‍👧 부모${backupDue() ? '<b class="badge-n">!</b>' : ''}</button>
+    ${named && isIOS() && !isStandalone() && location.protocol.startsWith('http') ? `<div class="home-tip">📲 <b>부모님께:</b> Safari <b>공유(⬆️) → 홈 화면에 추가</b>로 설치해 주세요. 설치하지 않으면 7일 동안 안 열었을 때 기록이 지워질 수 있어요.</div>` : ''}
     <div class="home-art"><span class="cat bounce">${catHTML()}</span><span class="isle-deco">🏝️</span></div>
     <h1>${named ? `<span class="kid">${KID}</span>의<br>` : ''}영어 섬 탐험</h1>
     ${named ? `<p class="sub">고양이 친구 <b>${PET}</b>랑 ${WORLDS.length}개 섬나라, ${ISL.filter((x) => !x.boss).length}개 마을을 모험해요!</p>
@@ -434,8 +505,8 @@ function buildMap(opt) {
 
   // 꼬미 (HTML, 움직임)
   const eq = store.data.equip;
-  fxl.push(`<div class="kk-map" id="kk"><i class="kk-shadow"></i><span class="kk-boat" id="kkBoat" style="display:none">${rideEmoji()}</span>
-    <div class="kk-bob"><div class="kk-face" id="kkFace"><span class="kk-cat">🐱</span>${eq.head ? `<span class="kk-head">${ITEM[eq.head].e}</span>` : ''}${eq.face ? `<span class="kk-glass">${ITEM[eq.face].e}</span>` : ''}</div></div></div>`);
+  fxl.push(`<div class="kk-map" id="kk"><i class="kk-shadow"></i><span class="kk-boat" id="kkBoat" style="display:none">${rideEmoji()}</span><span class="kk-land" id="kkLand">${landEmoji()}</span>
+    <div class="kk-bob"><div class="kk-face ${landEmoji() ? 'riding' : ''}" id="kkFace">${catHTML()}</div></div></div>`);
 
   // 잠긴 섬나라 구름 (HTML, 움직임)
   isles.forEach((I, wi) => {
@@ -473,10 +544,11 @@ function renderMap(opt = {}) {
     </div>
     <div class="map-top">
       <button class="icon-btn" id="home" aria-label="처음으로">🏠</button>
-      <span class="pill">⭐ ${totalStars()}</span><span class="pill">🪙 ${store.data.coins}</span>
+      <span class="pill">⭐${totalStars()} 🪙${store.data.coins}</span>
       <span class="spacer"></span>
       <button class="icon-btn ${chestsReady() ? 'has-badge' : ''}" id="treasure" aria-label="보물상자">🎁${chestsReady() ? `<b class="badge-n">${chestsReady()}</b>` : ''}</button>
-      <button class="icon-btn" id="shop" aria-label="꼬미 상점">🛍️</button>
+      <button class="icon-btn ${missionsReady() ? 'has-badge' : ''}" id="mission" aria-label="미션">🎯${missionsReady() ? `<b class="badge-n">${missionsReady()}</b>` : ''}</button>
+      <button class="icon-btn" id="shop" aria-label="꼬미 옷가게">🛍️</button>
       <button class="icon-btn" id="book" aria-label="단어장">📖</button>
     </div>
     ${reviewWords().length >= 3 ? `<button class="review-mon" id="review" aria-label="복습 몬스터"><span class="rm-e">👾</span><span class="rm-t">복습 몬스터<br><b>${reviewWords().length}마리</b></span></button>` : ''}
@@ -601,6 +673,7 @@ function renderMap(opt = {}) {
       const sea = ISL[from].wi !== ISL[to].wi;
       $('#kkFace').classList.toggle('flip', b.x < a.x);
       $('#kkBoat').style.display = sea ? '' : 'none';
+      $('#kkLand').style.display = sea ? 'none' : '';
       const c = sea ? MAP.seaCtrl(dir > 0 ? a : b, dir > 0 ? b : a, ISL[Math.min(from, to)].wi) : null;
       const dur = sea ? 1800 : 430;
       if (sea) speakKo('배 타고 출발!');
@@ -619,7 +692,7 @@ function renderMap(opt = {}) {
       if (!alive) return;
       mapState.pos = to; sfx.step();
       if (sea) {
-        $('#kkBoat').style.display = 'none';
+        $('#kkBoat').style.display = 'none'; $('#kkLand').style.display = '';
         const fog = $('.fog.clearing'); if (fog) { fog.classList.add('go'); sfx.win(); popText(`🏝️ ${ISL[to].world.name} 도착!`); }
       }
     }
@@ -642,6 +715,7 @@ function renderMap(opt = {}) {
   $('#home').onclick = renderHome;
   $('#book').onclick = renderBook;
   $('#shop').onclick = () => { unlockAudio(); sfx.tap(); renderShop(); };
+  $('#mission').onclick = () => { unlockAudio(); sfx.tap(); renderMissions(); };
   $('#treasure').onclick = () => { unlockAudio(); sfx.tap(); renderTreasure(); };
   if ($('#review')) $('#review').onclick = () => { unlockAudio(); sfx.tap(); startReview(); };
   document.onkeydown = (e) => {
@@ -760,7 +834,7 @@ function showStep() {
   const step = run.steps[run.step];
   ({ cards: stepCards, match: stepMatch, snake: stepSnake, balloon: stepBalloon, mole: stepMole, spell: stepSpell, sentence: stepSentence, rain: stepRain })[step.type](step);
 }
-function nextStep() { run.step++; if (run.step >= run.steps.length) showResult(); else showStep(); }
+function nextStep() { if (MINI_GAMES.includes(run.steps[run.step].type)) missionEvent('mini'); run.step++; if (run.step >= run.steps.length) showResult(); else showStep(); }
 function finishGame(text) {
   popText(text || pick(['Great! 👍', 'Good job! 🌟', 'Awesome! 🎉', 'Super! 💪', 'Perfect! 💯']));
   setTimeout(nextStep, 1100);
@@ -769,6 +843,7 @@ function good() {
   run.combo++; run.bestCombo = Math.max(run.bestCombo, run.combo);
   sfx.ok();
   const c = $('#combo'); if (c) c.textContent = run.combo >= 2 ? '🔥' + run.combo : '';
+  if (run.combo === 5) missionEvent('combo5');
   if (run.combo === 3 || run.combo === 5 || run.combo % 10 === 0) popText(`🔥 ${run.combo} 콤보!`, 'combo-pop');
 }
 function bad(word, el) {
@@ -796,7 +871,7 @@ function stepCards() {
     <div class="dots" id="dots"></div>
     <div class="bottom"><button class="btn big primary hidden" id="go">게임하러 가기 ▶</button></div>`);
   const draw = (dir = 0) => {
-    const w = W[k]; seen.add(k); store.data.learned[w.w] = 1; store.save();
+    const w = W[k]; seen.add(k); store.data.learned[w.w] = 1; store.save(); missionEvent('card');
     $('#cardWrap').innerHTML = `<div class="card ${dir > 0 ? 'in-right' : dir < 0 ? 'in-left' : ''}" id="card">
       <div class="face front">
         ${picHTML(w, 'pic huge')}
@@ -1343,6 +1418,7 @@ function showResult() {
   let coins = stars * 10;
   if (run.bestCombo >= 5) coins += 5;
   if (stars > prev) store.data.stars[isl.code] = stars;
+  missionEvent('clear'); if (stars === 3) missionEvent('star3');
   let worldClear = false;
   store.data.coins += coins;
   const hasNext = idx + 1 < ISL.length;
@@ -1377,46 +1453,189 @@ function showResult() {
   if (hasNext) $('#next').onclick = () => { store.data.pos = idx; store.save(); renderMap({ walkTo: idx + 1 }); };
 }
 
-/* ================= 🛍️ 꼬미 상점 ================= */
-function renderShop(tab = 'head') {
+/* ================= 🎯 미션 (코인 모으는 곳) ================= */
+const DAILY_POOL = [
+  { id: 'clear1', icon: '🏝️', text: '마을 1곳 깨기 (다시 해도 돼요)', goal: 1, ev: 'clear', reward: 20 },
+  { id: 'clear2', icon: '🗺️', text: '마을 2곳 깨기', goal: 2, ev: 'clear', reward: 40 },
+  { id: 'star3', icon: '⭐', text: '마을에서 별 3개 받기', goal: 1, ev: 'star3', reward: 30 },
+  { id: 'combo5', icon: '🔥', text: '5콤보 만들기', goal: 1, ev: 'combo5', reward: 20 },
+  { id: 'cards', icon: '📇', text: '단어 카드 12장 보기', goal: 12, ev: 'card', reward: 15 },
+  { id: 'mini', icon: '🎮', text: '미니게임 2번 하기', goal: 2, ev: 'mini', reward: 20 },
+  { id: 'tryon', icon: '👗', text: '옷가게에서 3개 입어보기', goal: 3, ev: 'tryon', reward: 10, go: 'shop' },
+  { id: 'review', icon: '👾', text: '복습 몬스터 물리치기', goal: 1, ev: 'review', reward: 35, need: () => reviewWords().length >= 3 },
+];
+const villagesWith3 = () => ISL.filter((x) => !x.boss && starsOf(x.idx) === 3).length;
+const learnedCount = () => Object.keys(store.data.learned).length;
+const bossCount = () => ISL.filter((x) => x.boss && starsOf(x.idx)).length;
+const CHALLENGES = [
+  { id: 'c_first', icon: '🌱', text: '첫 마을 깨기', reward: 30, prog: () => [Math.min(1, ISL.filter((x) => !x.boss && starsOf(x.idx)).length), 1] },
+  { id: 'c_star5', icon: '⭐', text: '별 3개 받은 마을 5곳', reward: 80, prog: () => [villagesWith3(), 5] },
+  { id: 'c_star15', icon: '🌟', text: '별 3개 받은 마을 15곳', reward: 200, prog: () => [villagesWith3(), 15] },
+  { id: 'c_boss1', icon: '👑', text: '보스 처음 이기기', reward: 100, prog: () => [Math.min(1, bossCount()), 1] },
+  { id: 'c_boss2', icon: '🏆', text: '보스 2명 이기기', reward: 200, prog: () => [bossCount(), 2] },
+  { id: 'c_words50', icon: '📖', text: '단어 50개 배우기', reward: 100, prog: () => [learnedCount(), 50] },
+  { id: 'c_words100', icon: '📚', text: '단어 100개 배우기', reward: 200, prog: () => [learnedCount(), 100] },
+  { id: 'c_att3', icon: '📅', text: '3일 연속 출석', reward: 50, prog: () => [store.data.attend.best || store.data.attend.streak || 0, 3] },
+  { id: 'c_att7', icon: '🗓️', text: '7일 연속 출석', reward: 150, prog: () => [store.data.attend.best || store.data.attend.streak || 0, 7] },
+  { id: 'c_stk5', icon: '🦄', text: '스티커 5장 모으기', reward: 80, prog: () => [store.data.chests, 5] },
+];
+function ensureDaily() {
+  const d = store.data; const k = todayKey();
+  d.missions = d.missions || {};
+  if (d.missions.day === k) return d.missions;
+  const r = seeded(+k.replace(/-/g, ''));
+  const pool = DAILY_POOL.filter((m) => !m.need || m.need());
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  d.missions = { day: k, daily: pool.slice(0, 3).map((m) => m.id), prog: {}, claimed: {} };
+  store.save();
+  return d.missions;
+}
+const dailyDefs = () => ensureDaily().daily.map((id) => DAILY_POOL.find((m) => m.id === id)).filter(Boolean);
+function missionEvent(ev, n = 1) {
+  const M = ensureDaily();
+  dailyDefs().forEach((m) => {
+    if (m.ev !== ev) return;
+    const before = M.prog[m.id] || 0;
+    M.prog[m.id] = Math.min(m.goal, before + n);
+    if (before < m.goal && M.prog[m.id] >= m.goal) setTimeout(() => popText('🎯 미션 완료!', 'combo-pop'), 900);
+  });
+  store.save();
+}
+function missionsReady() {
+  const M = ensureDaily(); const C = store.data.chal || {};
+  const daily = dailyDefs().filter((m) => (M.prog[m.id] || 0) >= m.goal && !M.claimed[m.id]).length;
+  const chal = CHALLENGES.filter((c) => { const [a, b] = c.prog(); return a >= b && !C[c.id]; }).length;
+  return daily + chal;
+}
+
+function renderMissions(from = 'map') {
+  leaveScreen();
+  const d = store.data; const M = ensureDaily(); d.chal = d.chal || {};
+  const card = (m, cur, goal, claimed, kind) => {
+    const done = cur >= goal;
+    const btn = claimed ? '<span class="m-done">✔ 받았어요</span>'
+      : done ? `<button class="btn primary small m-claim" data-k="${kind}" data-id="${m.id}">🪙 ${m.reward} 받기</button>`
+        : `<button class="btn small m-go" data-go="${m.go || 'map'}">하러 가기 ▶</button>`;
+    return `<div class="mcard ${done && !claimed ? 'ready' : ''} ${claimed ? 'claimed' : ''}">
+      <span class="m-icon">${m.icon}</span>
+      <div class="m-body"><div class="m-text">${m.text}</div>
+        <div class="m-bar"><i style="width:${Math.min(100, (cur / goal) * 100)}%"></i></div>
+        <div class="m-sub">${Math.min(cur, goal)} / ${goal} · 보상 🪙${m.reward}</div></div>
+      ${btn}</div>`;
+  };
+  app.innerHTML = `<div class="screen missions">
+    <div class="topbar"><button class="icon-btn" id="back" aria-label="뒤로">⬅</button>
+      <h2 class="top-title">🎯 미션</h2><span class="spacer"></span><span class="pill">🪙 ${d.coins}</span></div>
+    <h3 class="album-title">☀️ 오늘의 미션 <small>매일 새로 바뀌어요</small></h3>
+    <div class="mlist">${dailyDefs().map((m) => card(m, M.prog[m.id] || 0, m.goal, !!M.claimed[m.id], 'd')).join('')}</div>
+    <h3 class="album-title">🏅 도전 미션</h3>
+    <div class="mlist">${CHALLENGES.map((c) => { const [a, b] = c.prog(); return card(c, a, b, !!d.chal[c.id], 'c'); })
+      .sort((x, y) => (x.includes('claimed') ? 1 : 0) - (y.includes('claimed') ? 1 : 0)).join('')}</div>
+  </div>`;
+  $('#back').onclick = () => (from === 'shop' ? renderShop(shopState.tab, true) : renderMap());
+  $$('.m-go').forEach((b) => b.onclick = () => (b.dataset.go === 'shop' ? renderShop() : renderMap()));
+  $$('.m-claim').forEach((b) => b.onclick = () => {
+    const id = b.dataset.id;
+    const m = b.dataset.k === 'd' ? DAILY_POOL.find((x) => x.id === id) : CHALLENGES.find((x) => x.id === id);
+    if (b.dataset.k === 'd') M.claimed[id] = true; else d.chal[id] = true;
+    d.coins += m.reward; store.save();
+    sfx.win(); confetti(20); speakKo(`미션 성공! 코인 ${m.reward}개!`);
+    renderMissions(from);
+  });
+}
+
+/* ================= 🛍️ 꼬미 옷가게 (입어보기 → 사기) ================= */
+const shopState = { tab: 'head', trial: null, sel: null, spin: false };
+function renderShop(tab = 'head', keep = false) {
   leaveScreen();
   const d = store.data;
-  const TABS = [['head', '👒 모자'], ['face', '👓 얼굴'], ['ride', '⛵ 탈것']];
+  if (!keep || !shopState.trial) { shopState.trial = { ...d.equip }; shopState.sel = null; }
+  shopState.tab = tab;
+  const T = shopState.trial;
+  const sel = shopState.sel ? ITEM[shopState.sel] : null;
+  // 입어보는 중인데 아직 안 산 것들
+  const unpaid = Object.values(T).map((id) => ITEM[id]).filter((i) => i && !owns(i));
+  const unpaidSum = unpaid.reduce((a, i) => a + i.price, 0);
+  const rideShown = tab === 'ride' ? ITEM[T.ride] : ITEM[T.land];
+  let action = `<p class="fit-hint">👆 아래에서 골라서 ${PET}에게 입혀 봐요! 입어보기는 공짜예요.</p>`;
+  if (sel) {
+    const own = owns(sel), on = d.equip[sel.slot] === sel.id, trying = T[sel.slot] === sel.id;
+    const removable = !DEFAULT_ITEM[sel.slot];
+    if (sel.boss !== undefined && !own) action = `<div class="fit-act"><span class="fit-name">${sel.e} ${sel.name}</span><span class="fit-msg">WORLD ${sel.boss + 1} 보스를 이기면 친구가 돼요!</span></div>`;
+    else if (!own) {
+      const lack = sel.price - d.coins;
+      action = `<div class="fit-act"><span class="fit-name">${sel.e} ${sel.name}</span>
+        ${trying && removable ? '<button class="btn small" id="takeoff">벗기</button>' : ''}
+        ${lack > 0 ? `<span class="fit-msg">🪙 ${lack}개 모자라요</span><button class="btn small primary" id="toMission">🎯 미션 하러 가기</button>`
+          : `<button class="btn primary" id="buy">🪙 ${sel.price} 사기</button>`}</div>`;
+    } else {
+      action = `<div class="fit-act"><span class="fit-name">${sel.e} ${sel.name}</span>
+        ${on ? '<span class="fit-msg ok">쓰는 중 ✔</span>' : '<span class="fit-msg">가지고 있어요</span>'}
+        ${on && removable ? '<button class="btn small" id="takeoff">벗기</button>' : ''}</div>`;
+    }
+  }
   app.innerHTML = `<div class="screen shop">
     <div class="topbar"><button class="icon-btn" id="back" aria-label="지도로">⬅</button>
-      <h2 class="top-title">🛍️ ${PET} 상점</h2><span class="spacer"></span><span class="pill" id="coins">🪙 ${d.coins}</span></div>
-    <div class="shop-stage">
-      <div class="preview bounce">${catHTML()}</div>
-      <div class="preview-ride">${rideEmoji()}</div>
+      <h2 class="top-title">🛍️ ${PET} 옷가게</h2><span class="spacer"></span>
+      <button class="icon-btn ${missionsReady() ? 'has-badge' : ''}" id="mis" aria-label="미션">🎯${missionsReady() ? `<b class="badge-n">${missionsReady()}</b>` : ''}</button>
+      <span class="pill">🪙 ${d.coins}</span></div>
+    <div class="fitting">
+      <div class="mirror"><div class="preview ${shopState.spin ? 'spin' : 'bounce'}" id="pv">${catHTML('', T)}</div>
+        <div class="preview-ride">${rideShown && rideShown.id !== 'l_walk' ? rideShown.e : ''}</div></div>
+      ${unpaid.length ? `<div class="trying">입어보는 중: ${unpaid.map((i) => i.e).join(' ')} <b>🪙 ${unpaidSum}</b>
+        <button class="btn small" id="reset">원래대로</button>${unpaid.length > 1 && unpaidSum <= d.coins ? '<button class="btn small primary" id="buyAll">한꺼번에 사기</button>' : ''}</div>` : ''}
+      ${action}
     </div>
-    <div class="tabs">${TABS.map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
+    <div class="tabs scroll">${SLOTS.map((s) => `<button class="tab ${s.id === tab ? 'on' : ''}" data-t="${s.id}">${s.icon} ${s.name}</button>`).join('')}</div>
     <div class="shop-grid">${SHOP.filter((i) => i.slot === tab).map((i) => {
-      const own = d.owned[i.id], on = d.equip[i.slot] === i.id;
-      return `<button class="item ${own ? 'own' : ''} ${on ? 'on' : ''} ${!own && d.coins < i.price ? 'poor' : ''}" data-id="${i.id}">
-        <span class="i-e">${i.e}</span><span class="i-n">${i.name}</span>
-        <span class="i-p">${on ? '쓰는 중 ✔' : own ? '쓰기' : `🪙 ${i.price}`}</span></button>`;
+      const own = owns(i), on = d.equip[i.slot] === i.id, trying = T[i.slot] === i.id && !on;
+      const lockedBoss = i.boss !== undefined && !own;
+      const label = on ? '쓰는 중 ✔' : trying ? '입어보는 중' : lockedBoss ? '🔒 보스' : own ? '가지고 있어요' : `🪙 ${i.price}`;
+      return `<button class="item ${own ? 'own' : ''} ${on ? 'on' : ''} ${trying ? 'trying' : ''} ${lockedBoss ? 'locked' : ''} ${shopState.sel === i.id ? 'sel' : ''}" data-id="${i.id}">
+        <span class="i-e"${i.filter && i.filter !== 'none' ? ` style="filter:${i.filter}"` : ''}>${i.slot === 'fur' ? '🐱' : i.e}</span><span class="i-n">${i.name}</span>
+        <span class="i-p">${label}</span></button>`;
     }).join('')}</div>
-    <p class="shop-tip">${tab === 'ride' ? `탈것은 ${PET}가 바다를 건널 때 타요!` : '쓰는 중인 걸 다시 누르면 벗어요.'}</p>
+    <p class="shop-tip">${{ land: `땅 탈것은 ${PET}가 지도에서 마을 사이를 다닐 때 타요!`, ride: `바다 탈것은 ${PET}가 섬나라 사이 바다를 건널 때 타요!`, pet: '친구는 꼬미 옆에서 같이 다녀요. 보스를 이기면 보스도 친구가 돼요!', fur: `${PET} 털 색깔을 바꿔요.` }[tab] || '하나를 골라서 입어 보고, 마음에 들면 사요!'}</p>
   </div>`;
-  $('#back').onclick = () => renderMap();
-  $$('.tab').forEach((b) => b.onclick = () => { sfx.tap(); renderShop(b.dataset.t); });
+
+  shopState.spin = false;
+  const rerender = (spin = true) => { shopState.spin = spin; renderShop(tab, true); };
+  $('#back').onclick = () => { shopState.trial = null; renderMap(); };
+  $('#mis').onclick = () => { sfx.tap(); renderMissions('shop'); };
+  $$('.tab').forEach((b) => b.onclick = () => { sfx.tap(); shopState.sel = null; renderShop(b.dataset.t, true); });
   $$('.item').forEach((b) => b.onclick = () => {
     const i = ITEM[b.dataset.id];
-    if (d.equip[i.slot] === i.id) {
-      if (i.slot !== 'ride') { delete d.equip[i.slot]; store.save(); sfx.tap(); renderShop(tab); }
-      return;
+    shopState.sel = i.id;
+    if (T[i.slot] === i.id && !DEFAULT_ITEM[i.slot] && shopState.lastTap === i.id) {
+      delete T[i.slot]; if (owns(i)) { delete d.equip[i.slot]; store.save(); } // 같은 걸 또 누르면 벗기
+      shopState.lastTap = null; sfx.tap(); return rerender();
     }
-    if (d.owned[i.id]) { d.equip[i.slot] = i.id; store.save(); sfx.ok(); renderShop(tab); return; }
-    if (d.coins < i.price) {
-      sfx.lock(); shake(b); popText(`🪙 ${i.price - d.coins}개 더 모아요!`, 'small-pop');
-      return;
-    }
-    ask(`${i.e} <b>${i.name}</b>을(를)<br>🪙 ${i.price}에 살까?`, '살래!', () => {
-      d.coins -= i.price; d.owned[i.id] = true; d.equip[i.slot] = i.id; store.save();
-      sfx.win(); confetti(18); speakKo(`우와! ${i.name} 고마워 ${kidYa()}!`);
-      renderShop(tab);
-    }, '안 살래');
+    shopState.lastTap = i.id;
+    if (i.boss !== undefined && !owns(i)) { sfx.lock(); return rerender(false); }
+    T[i.slot] = i.id;
+    if (owns(i)) { d.equip[i.slot] = i.id; store.save(); sfx.ok(); }  // 가진 건 바로 입음
+    else { sfx.pop(); missionEvent('tryon'); }
+    rerender();
   });
+  const take = $('#takeoff');
+  if (take) take.onclick = () => {
+    const i = sel; delete T[i.slot]; if (d.equip[i.slot] === i.id) { delete d.equip[i.slot]; store.save(); }
+    sfx.tap(); rerender();
+  };
+  if ($('#reset')) $('#reset').onclick = () => { shopState.trial = { ...d.equip }; shopState.sel = null; sfx.tap(); rerender(); };
+  if ($('#toMission')) $('#toMission').onclick = () => { sfx.tap(); renderMissions('shop'); };
+  const buy = (items) => {
+    const sum = items.reduce((a, i) => a + i.price, 0);
+    ask(`${items.map((i) => `${i.e} <b>${i.name}</b>`).join(', ')}<br>🪙 ${sum}에 살까?`, '살래!', () => {
+      d.coins -= sum;
+      items.forEach((i) => { d.owned[i.id] = true; d.equip[i.slot] = i.id; });
+      store.save(); sfx.win(); confetti(24);
+      speakKo(`우와! 예쁘다! 고마워 ${kidYa()}!`);
+      rerender();
+    }, '안 살래');
+  };
+  if ($('#buy')) $('#buy').onclick = () => buy([sel]);
+  if ($('#buyAll')) $('#buyAll').onclick = () => buy(unpaid);
 }
 
 /* ================= 🎁 보물상자 + 스티커 앨범 ================= */
@@ -1587,7 +1806,7 @@ function startReview() {
     intro: `자주 틀린 단어 몬스터야! ${kidYa()}, 이번엔 맞혀보자!`,
     onCorrect: (w) => { store.data.wrong[w.w] = Math.max(0, (store.data.wrong[w.w] || 0) - 2); store.save(); },
     onWin: (hearts) => {
-      const coins = 15 + hearts * 5;
+      const coins = 15 + hearts * 5; missionEvent('review');
       store.data.coins += coins; store.save();
       confetti(); speakKo(`복습 몬스터를 물리쳤어! 최고야 ${kidYa()}!`);
       app.innerHTML = `<div class="screen result"><div class="cat bounce">${catHTML()}</div>
@@ -1698,7 +1917,7 @@ function checkAttendance(next) {
   if (A.last === k) return next();
   const y = new Date(); y.setDate(y.getDate() - 1);
   A.streak = A.last === todayKey(y) ? A.streak + 1 : 1;
-  A.last = k; A.total = (A.total || 0) + 1;
+  A.last = k; A.total = (A.total || 0) + 1; A.best = Math.max(A.best || 0, A.streak);
   const day = ((A.streak - 1) % 7) + 1;
   const coins = 10 + (day === 7 ? 50 : 0);
   store.data.coins += coins; store.save();
@@ -1816,9 +2035,12 @@ function renderParent() {
       <h3>앱으로 설치</h3>${install}
     </section>
 
-    <section class="pcard">
-      <h3>기록 옮기기</h3>
-      <p class="hint-s">기록은 이 기기에만 저장돼요. 다른 기기로 옮기려면 백업 코드를 복사해서 그 기기의 부모 메뉴에 붙여 넣으세요.</p>
+    <section class="pcard ${backupDue() ? 'warn' : ''}" id="backupCard">
+      <h3>기록 지키기 · 옮기기</h3>
+      <p class="hint-s">기록은 이 기기의 브라우저에만 저장돼요. 브라우저 기록을 지우거나${isIOS() ? ', 아이패드/아이폰에서 홈 화면에 추가하지 않고 7일 동안 안 열면' : ''} 사라질 수 있어요.
+        <b>가끔 백업 파일을 저장해 두세요.</b> 다른 기기로 옮길 때도 이 파일이나 코드를 쓰면 돼요.</p>
+      <p class="hint-s">마지막 백업: <b>${store.data.lastBackup ? store.data.lastBackup : '아직 없음'}</b> · 영구 저장: <b>${storagePersisted === true ? '켜짐 ✅' : storagePersisted === false ? '브라우저가 허락 안 함' : '확인 중'}</b></p>
+      <div class="btn-row left"><button class="btn small primary" id="expFile">💾 백업 파일 저장</button><label class="btn small file-btn">📂 백업 파일 열기<input type="file" id="impFile" accept=".json,.txt,application/json" hidden></label></div>
       <div class="btn-row left"><button class="btn small" id="exp">📤 백업 코드 복사</button><button class="btn small" id="impShow">📥 백업 코드 넣기</button></div>
       <textarea id="codeBox" class="code-box" rows="3" hidden aria-label="백업 코드"></textarea>
       <button class="btn small primary" id="impDo" hidden>이 코드로 불러오기</button>
@@ -1846,8 +2068,31 @@ function renderParent() {
   $('#testVoice').onclick = () => speak('Hello! I like apples.');
   if ($('#install')) $('#install').onclick = async () => { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { /* 무시 */ } installEvt = null; renderParent(); };
   const box = $('#codeBox');
+  const markBackup = () => { store.data.lastBackup = todayKey(); store.save(); };
+  $('#expFile').onclick = () => {
+    try {
+      const blob = new Blob([JSON.stringify({ app: 'word-island', saved: new Date().toISOString(), code: exportCode() })], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `영어섬-백업-${todayKey()}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      markBackup(); popText('백업 파일을 저장했어요', 'small-pop'); setTimeout(renderParent, 600);
+    } catch (e) { popText('이 화면에서는 파일 저장이 안 돼요. 백업 코드를 쓰세요', 'small-pop'); }
+  };
+  $('#impFile').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        let code = String(r.result).trim();
+        try { const j = JSON.parse(code); if (j && j.code) code = j.code; } catch (er) { /* 코드만 든 파일 */ }
+        importCode(code); popText('불러왔어요', 'small-pop'); renderParent();
+      } catch (er) { popText('백업 파일이 올바르지 않아요', 'small-pop'); }
+    };
+    r.readAsText(f);
+  };
   $('#exp').onclick = () => {
-    const code = exportCode(); box.hidden = false; box.value = code; $('#impDo').hidden = true;
+    const code = exportCode(); box.hidden = false; box.value = code; $('#impDo').hidden = true; markBackup();
     const done = () => popText('복사했어요', 'small-pop');
     try { navigator.clipboard.writeText(code).then(done, () => { box.select(); }); } catch (e) { box.select(); }
   };
@@ -1860,6 +2105,23 @@ function renderParent() {
       try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 무시 */ }
       store.data = {}; store.load(); applySettings(); renderHome();
     }, '취소'), '취소');
+}
+
+/* 기록 지키기: 브라우저에 영구 저장 요청, 백업 알림 */
+let storagePersisted = null;
+(async () => {
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      storagePersisted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+    }
+  } catch (e) { storagePersisted = false; }
+})();
+function backupDue() {
+  // 배운 단어가 생긴 뒤로 7일 넘게 백업을 안 했으면 알림
+  if (!Object.keys(store.data.learned).length) return false;
+  const last = store.data.lastBackup;
+  if (!last) return (store.data.attend.total || 0) >= 3;
+  return (Date.now() - new Date(last).getTime()) / 86400000 >= 7;
 }
 
 /* ---------------- 시작 ---------------- */
